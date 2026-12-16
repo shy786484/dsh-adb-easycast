@@ -1,5 +1,5 @@
-# 挂载宿主插件；浏览器模块由 package.json 的 dsh.client 声明加载。
-# 公开包名已更改为 dsh-adb-easycast；内部插件 id/name 保留历史值，以兼容既有 profile、API 与旧客户端。
+# 挂载宿主插件；id/name 必须与 package.json 的 name 和 lib/index.js 导出的 name 一致，
+# 这样卸载 dsh-phone-mirror 后仍可独立解析本包，也可与旧插件同时安装而互不覆盖。
 - insert:
-    - id: dsh-phone-mirror
-      name: dsh-phone-mirror
+    - id: dsh-adb-easycast
+      name: dsh-adb-easycast

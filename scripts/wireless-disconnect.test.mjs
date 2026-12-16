@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { isIPv4 } from 'node:net'
 import { fileURLToPath } from 'node:url'
@@ -37,7 +37,7 @@ function fixture(iosProvider) {
   }
   const schema = new Proxy(() => schema, { get: () => schema })
   const apply = runInNewContext(`${source.replaceAll('import.meta.url', 'entry')}\napply`, {
-    ...http, entry, URL, readFileSync, isIPv4, z: schema,
+    ...http, entry, URL, readFileSync, existsSync, join, process, isIPv4, z: schema,
     createAndroidProvider: () => ({ status: async () => ({ devices: [] }) }),
     createIosProvider: () => iosProvider ?? provider,
     // 拔线监听用：测试里没有真实 usbmux，当作「USB 一直在」。
@@ -53,7 +53,7 @@ function fixture(iosProvider) {
       method: body ? 'POST' : 'GET', socket: { remoteAddress: '127.0.0.1' }, headers: { host: 'localhost' }
     })
     let status, result
-    await routes.get(`/dsh-phone-mirror/api${path}`)(request, {
+    await routes.get(`/dsh-adb-easycast/api${path}`)(request, {
       writeHead(code) { status = code }, end(value) { result = JSON.parse(value) }
     })
     assert.equal(status, expectedStatus, JSON.stringify(result))

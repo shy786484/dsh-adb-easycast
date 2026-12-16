@@ -50,14 +50,16 @@ Stream parsing and decoding run inside a Worker so DSH chat rendering does not s
 ### 1. Install the plugin
 
 ```bash
-# Install dsh-adb-easycast v0.4.0 (recommended: pin this repository's release tag with prebuilt artifacts)
-dsh plugin --profile <profile> add "github:shy786484/dsh-adb-easycast#v0.4.0"
+# Install dsh-adb-easycast v0.5.0 (recommended: pin the release tag with prebuilt artifacts)
+dsh plugin --profile <profile> add "github:shy786484/dsh-adb-easycast#v0.5.0"
 
 # Or pin the release branch of this repository
 dsh plugin --profile <profile> add "github:shy786484/dsh-adb-easycast#dsh-adb-easycast"
 ```
 
-The distributable package is now named `dsh-adb-easycast`. To keep existing profiles, legacy clients, and saved window sizes working, internal plugin ids, HTTP API routes, tab/storage keys, compatibility environment variables, and the upstream iOS runtime npm package name deliberately retain the historical `dsh-phone-mirror` / `phone-mirror` identifiers.
+Starting with `0.5.0`, the package name, Cordis plugin id, exported name, browser module id, tab kind and HTTP/Worklet/Worker paths are all owned by `dsh-adb-easycast`. `dsh-phone-mirror` is not an install, load or runtime dependency. When installed alone, the historical `/dsh-phone-mirror/...` paths are available only as compatibility aliases. When both plugins are installed, the legacy plugin owns the legacy paths and the new plugin stays in its own namespace.
+
+**Preserved compatibility**: the `localStorage` size key `dsh-phone-mirror:window-sizes:v1`, `DSH_PHONE_MIRROR_IOS_PYTHON` / `PHONE_MIRROR_*` environment variables, Android server jar filename, and iOS runtime npm package name/cache paths are unchanged, so saved window sizes need no migration.
 
 Platform dependencies are prepared automatically on first use:
 
@@ -100,7 +102,7 @@ See [CHANGELOG.md](CHANGELOG.md) for release notes.
 Override defaults in your profile's `cordis.patch.yml`:
 
 ```yaml
-- id: dsh-phone-mirror
+- id: dsh-adb-easycast
   config:
     maxSize: 1600
     maxFps: 60
@@ -138,7 +140,7 @@ The desktop profile is managed exclusively by Electron. Edit the profile's `pack
 <details>
 <summary><strong>Video works, but there is no sound</strong></summary>
 
-Check whether the speaker button is disabled: on Android, inspect `session.audio` and `session.audioCodec` at `/dsh-phone-mirror/api/status`; on iOS, a disabled button means the host lacks an AAC-ELD decoder. If the button is enabled with no audio, check host and device volume, verify whether the app blocks audio capture, or click "重建音频" to reconnect the audio stream.
+Check whether the speaker button is disabled: on Android, inspect `session.audio` and `session.audioCodec` at `/dsh-adb-easycast/api/status`; on iOS, a disabled button means the host lacks an AAC-ELD decoder. If the button is enabled with no audio, check host and device volume, verify whether the app blocks audio capture, or click "重建音频" to reconnect the audio stream.
 
 </details>
 

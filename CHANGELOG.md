@@ -1,7 +1,32 @@
 # Changelog
 
 本项目遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
-`dsh-adb-easycast` 是基于上游 [`liyuhan7/dsh-phone-mirror`](https://github.com/liyuhan7/dsh-phone-mirror) 的 `v0.2.4` / `main` 衍生的独立增强版本，发布在 [`shy786484/dsh-adb-easycast`](https://github.com/shy786484/dsh-adb-easycast)。`0.3.0` 曾沿用上游包名 `dsh-phone-mirror`；从 `0.4.0` 起公开仓库名、发行包名与文档品牌统一为 `dsh-adb-easycast`。
+`dsh-adb-easycast` 是基于上游 [`liyuhan7/dsh-phone-mirror`](https://github.com/liyuhan7/dsh-phone-mirror) 的 `v0.2.4` / `main` 衍生的独立增强版本，发布在 [`shy786484/dsh-adb-easycast`](https://github.com/shy786484/dsh-adb-easycast)。`0.3.0` 曾沿用上游包名 `dsh-phone-mirror`；从 `0.4.0` 起公开仓库名、发行包名与文档品牌统一为 `dsh-adb-easycast`；`0.5.0` 起安装与运行身份也完全独立，可与旧插件共存。
+
+## [0.5.0] - 2026-12-16
+
+### Fixed
+
+- **卸载旧插件后无法独立加载**：`0.4.0` 的 npm 包名已是 `dsh-adb-easycast`，但 `cordis.patch.yml` 仍插入 `id/name: dsh-phone-mirror`，宿主导出 `name` 与客户端 bundle id 也仍旧；DSH 会尝试导入不存在的 `dsh-phone-mirror` 包。现将这些安装、加载与界面注册标识全部改为 `dsh-adb-easycast`。
+- **与旧插件共存发生冲突**：旧插件和新插件曾争用同一 Cordis 条目、客户端模块、页签、CSS id、API 路由与 Worklet/Worker 路径，后加载者会报 `duplicate exact route` 或被覆盖。新插件现使用独立命名空间，两包可同时安装、分别连接设备并各自列出自己的会话。
+
+### Changed
+
+- `package.json` 升至 `0.5.0`；`cordis.patch.yml` 的 `id`/`name`、`lib/index.js` 导出的 `name`、`lib/client.js` 的 `__ModuleLoader__` id 与页签 id/kind/CSS id 全部使用 `dsh-adb-easycast`。
+- 宿主规范路径迁移到 `/dsh-adb-easycast/api`、`/dsh-adb-easycast/audio-worklet.js` 与 `/dsh-adb-easycast/engine-worker.js`，客户端同步使用新路径。
+- 仅当旧插件未安装时才注册历史 `/dsh-phone-mirror/...` 兼容别名；共存时旧路径由旧插件自己注册，新插件不会抢占。检测同时参考实际 `--profile`、当前 `DSH_HOME` 与 `DSH_PROFILE_DIR`，避免继承旧环境变量导致误判。
+
+### Compatibility
+
+- `localStorage` 窗口尺寸键仍为 `dsh-phone-mirror:window-sizes:v1`，已保存尺寸无需迁移；`DSH_PHONE_MIRROR_IOS_PYTHON` / `PHONE_MIRROR_*` 环境变量、Android scrcpy 远端 jar 名、iOS 运行时可选依赖包名与缓存路径保持不变。
+- `dsh-adb-easycast` 不声明或自动安装 `dsh-phone-mirror`；旧插件配置、单设备流程、`tabId` 清理与多设备接口语义不变。
+- 旧的 `/dsh-phone-mirror/api` 路由不再是新插件与旧插件共存时的新插件入口，新客户端与外部调用方应使用 `/dsh-adb-easycast/api`；卸载旧插件后旧路径别名可用。
+
+### Verification
+
+- 隔离 `DSH_HOME` 复现 `0.4.0` 单装失败，并验证修复后的 `0.5.0` 单装可启动、规范接口与旧路由别名均返回 `200`。
+- 在同一隔离 profile 同时安装旧 `dsh-phone-mirror@0.3.0` 与新版：双插件均加载无告警；经新、旧插件分别连接一台真机，两个 `/status` 各自只看到对应会话；卸载旧包重启后新版仍正常连接与断开。
+- `node --test test/session-manager.test.mjs`：12 项通过；`npm run check`（含 `build:check`）通过；`npm test`：37 项通过。
 
 ## [0.4.0] - 2026-12-16
 
@@ -54,3 +79,4 @@
 
 [0.4.0]: https://github.com/shy786484/dsh-adb-easycast/releases/tag/v0.4.0
 [0.3.0]: https://github.com/shy786484/dsh-adb-easycast/releases/tag/v0.3.0
+[0.5.0]: https://github.com/shy786484/dsh-adb-easycast/releases/tag/v0.5.0

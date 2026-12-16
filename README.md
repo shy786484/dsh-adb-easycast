@@ -50,14 +50,16 @@
 ### 1. 安装插件
 
 ```bash
-# 安装 dsh-adb-easycast v0.4.0（推荐：锁定本仓库的发布 tag，包含预构建产物）
-dsh plugin --profile <profile> add "github:shy786484/dsh-adb-easycast#v0.4.0"
+# 安装 dsh-adb-easycast v0.5.0（推荐：锁定发布 tag，包含预构建产物）
+dsh plugin --profile <profile> add "github:shy786484/dsh-adb-easycast#v0.5.0"
 
 # 也可以固定到本仓库的发布分支
 dsh plugin --profile <profile> add "github:shy786484/dsh-adb-easycast#dsh-adb-easycast"
 ```
 
-发布包名已更名为 `dsh-adb-easycast`。为了不破坏已有 profile、旧客户端与已保存的窗口尺寸，插件内部 id、HTTP API 路径、页签/本地存储键、兼容环境变量，以及上游 iOS 运行时 npm 包的名称仍保留历史 `dsh-phone-mirror` / `phone-mirror` 标识。
+从 `0.5.0` 起，包名、插件 `id`/导出 `name`、客户端模块 id 与资源路径均独立为 `dsh-adb-easycast`，无需安装 `dsh-phone-mirror`。仅安装新插件时，旧的 `/dsh-phone-mirror/...` 路径作为兼容别名；与旧插件共存时，旧路径归旧插件所有，新插件只使用自己的命名空间。
+
+**兼容保留**：`localStorage` 尺寸键 `dsh-phone-mirror:window-sizes:v1`、`DSH_PHONE_MIRROR_IOS_PYTHON` / `PHONE_MIRROR_*` 环境变量、scrcpy 手机端 jar 名、iOS 运行时 npm 包名与缓存路径保持不变，已有窗口尺寸无需迁移。
 
 首次连接时，插件会按需自动准备平台依赖：
 
@@ -100,7 +102,7 @@ dsh plugin --profile <profile> add "github:shy786484/dsh-adb-easycast#dsh-adb-ea
 在 profile 的 `cordis.patch.yml` 中按需覆盖默认项：
 
 ```yaml
-- id: dsh-phone-mirror
+- id: dsh-adb-easycast
   config:
     maxSize: 1600
     maxFps: 60
@@ -138,7 +140,7 @@ desktop profile 由 Electron 独占管理。直接编辑该 profile 的 `package
 <details>
 <summary><strong>画面正常，但没有声音</strong></summary>
 
-先观察喇叭按钮是否置灰：安卓可访问 `/dsh-phone-mirror/api/status` 查看 `session.audio` 与 `session.audioCodec`；iOS 置灰表示本机缺少 AAC-ELD 解码器。如果按钮可用但仍无声，请检查电脑和手机音量、确认当前 App 是否禁止音频捕获，或点击「重建音频」重连音频流。
+先观察喇叭按钮是否置灰：安卓可访问 `/dsh-adb-easycast/api/status` 查看 `session.audio` 与 `session.audioCodec`；iOS 置灰表示本机缺少 AAC-ELD 解码器。如果按钮可用但仍无声，请检查电脑和手机音量、确认当前 App 是否禁止音频捕获，或点击「重建音频」重连音频流。
 
 </details>
 
