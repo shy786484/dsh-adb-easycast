@@ -1,7 +1,7 @@
 {
-  "name": "dsh-phone-mirror",
-  "version": "0.3.0",
-  "description": "用 agent 干活时把安卓设备与 iPhone 投到 DSH 右侧栏并反控，刷视频、回消息不用拿手机：scrcpy + WebCodecs + CoreDevice",
+  "name": "dsh-adb-easycast",
+  "version": "0.4.0",
+  "description": "dsh-adb-easycast：基于 dsh-phone-mirror 的独立增强版 DSH 投屏反控插件，支持 Android / iPhone 多设备并行投屏、焦点切换不中断，以及可手动调整并持久化的投屏窗口（ADB · scrcpy · WebCodecs · CoreDevice）",
   "type": "module",
   "license": "MIT",
   "author": "liyuhan7",
@@ -9,22 +9,26 @@
     "dsh",
     "dsh-plugin",
     "deepseek-harness",
+    "dsh-adb-easycast",
+    "adb",
     "android",
     "ios",
     "iphone",
     "scrcpy",
     "coredevice",
     "mirror",
+    "screen-mirroring",
+    "multi-device",
     "remote-control",
     "harmonyos"
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/shy786484/dsh-phone-mirror.git"
+    "url": "git+https://github.com/shy786484/dsh-adb-easycast.git"
   },
-  "homepage": "https://github.com/shy786484/dsh-phone-mirror#readme",
+  "homepage": "https://github.com/shy786484/dsh-adb-easycast#readme",
   "bugs": {
-    "url": "https://github.com/shy786484/dsh-phone-mirror/issues"
+    "url": "https://github.com/shy786484/dsh-adb-easycast/issues"
   },
   "main": "lib/index.js",
   "exports": {

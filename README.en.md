@@ -1,14 +1,16 @@
 <p align="center">
-  <img src="./assets/readme/hero-en.svg" width="100%" alt="dsh-phone-mirror: Mirror and control Android and iPhone devices inside the DSH right sidebar with real-time video and 48 kHz stereo audio">
+  <img src="./assets/readme/hero-en.svg" width="100%" alt="dsh-adb-easycast: Mirror and control multiple Android and iPhone devices inside the DSH right sidebar with independent focus, resizable persistent windows, real-time video and 48 kHz stereo audio">
 </p>
 
 <p align="center">
   <strong>English</strong> · <a href="./README.md">中文</a> &nbsp;&nbsp;|&nbsp;&nbsp;
-  <a href="https://github.com/liyuhan7/dsh-phone-mirror/actions/workflows/ci.yml"><img src="https://github.com/liyuhan7/dsh-phone-mirror/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
+  <a href="https://github.com/shy786484/dsh-adb-easycast/actions/workflows/ci.yml"><img src="https://github.com/shy786484/dsh-adb-easycast/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT License"></a>
 </p>
 
 Reply to messages, check notifications, or watch videos without picking up your phone while working in DSH. Once installed, this plugin adds a "手机" tab to the DSH right sidebar that streams live video and audio from Android or iPhone devices and lets you drive them with your desktop mouse and keyboard.
+
+**dsh-adb-easycast** is an independently enhanced edition of [`liyuhan7/dsh-phone-mirror`](https://github.com/liyuhan7/dsh-phone-mirror). It keeps the original dual-platform mirroring and remote-control pipelines and adds concurrent multi-device sessions, uninterrupted focus switching, and per-device mirror windows that can be resized manually and persist automatically. See [CHANGELOG.md](CHANGELOG.md) for release notes.
 
 <p align="center">
   <img src="./docs/example.png" width="100%" alt="DSH Desktop showing the live phone mirror docked in the right sidebar next to the chat workspace, complete with status bar and hardware controls">
@@ -17,7 +19,7 @@ Reply to messages, check notifications, or watch videos without picking up your 
 ## How It Works
 
 <p align="center">
-  <img src="./assets/readme/architecture-en.svg" width="100%" alt="Dual-pipeline architecture of dsh-phone-mirror: Android over scrcpy 5.0.1 and ADB tunnel, iOS 27+ over CoreDevice and local Python sidecar, converging into Worker decoding and AudioWorklet playback in the DSH sidebar">
+  <img src="./assets/readme/architecture-en.svg" width="100%" alt="Dual-pipeline architecture of dsh-adb-easycast: Android over scrcpy 5.0.1 and ADB tunnel, iOS 27+ over CoreDevice and local Python sidecar, converging into Worker decoding and AudioWorklet playback in the DSH sidebar">
 </p>
 
 The plugin runs two independent device pipelines — no jailbreak and no app installed on the phone:
@@ -48,17 +50,19 @@ Stream parsing and decoding run inside a Worker so DSH chat rendering does not s
 ### 1. Install the plugin
 
 ```bash
-# Install prebuilt package from npm (recommended)
-dsh plugin --profile <profile> add dsh-phone-mirror
+# Install dsh-adb-easycast v0.4.0 (recommended: pin this repository's release tag with prebuilt artifacts)
+dsh plugin --profile <profile> add "github:shy786484/dsh-adb-easycast#v0.4.0"
 
-# Or install directly from GitHub
-dsh plugin --profile <profile> add "github:liyuhan7/dsh-phone-mirror"
+# Or pin the release branch of this repository
+dsh plugin --profile <profile> add "github:shy786484/dsh-adb-easycast#dsh-adb-easycast"
 ```
+
+The distributable package is now named `dsh-adb-easycast`. To keep existing profiles, legacy clients, and saved window sizes working, internal plugin ids, HTTP API routes, tab/storage keys, compatibility environment variables, and the upstream iOS runtime npm package name deliberately retain the historical `dsh-phone-mirror` / `phone-mirror` identifiers.
 
 Platform dependencies are prepared automatically on first use:
 
 - **Android**: Downloads `platform-tools` (~8 MB) into the plugin directory. You can also run `npm run fetch:tools` manually or set `adbPath` to reuse an existing `adb`.
-- **iOS**: The Windows x64 runtime (embedded Python + `pymobiledevice3` + `PyAV`, ~100 MB zipped) installs via an npm optional dependency. If missing or skipped, the first connection downloads it from GitHub Releases into `~/.dsh/phone-mirror-ios-runtime/`; only if both fail does it fall back to local Python 3.11+.
+- **iOS**: The Windows x64 runtime (embedded Python + `pymobiledevice3` + `PyAV`, ~100 MB zipped) installs via an npm optional dependency kept under its historical name. If missing or skipped, the first connection downloads it from the upstream `liyuhan7/dsh-phone-mirror` `ios-runtime-v1` release into the compatible `~/.dsh/phone-mirror-ios-runtime/` cache; only if both fail does it fall back to local Python 3.11+.
 
 ### 2. Connect Android
 
@@ -127,7 +131,7 @@ Windows may have bound the USB interface to a vendor driver (such as Huawei HDB)
 <details>
 <summary><strong><code>dsh plugin</code> refuses to modify the desktop profile</strong></summary>
 
-The desktop profile is managed exclusively by Electron. Edit the profile's `package.json` directly: add `"dsh-phone-mirror": "link:D:/path/to/dsh-phone-mirror"` to `dependencies`, add `"dsh-phone-mirror"` to `dsh.profile.bundles`, and run `pnpm install`.
+The desktop profile is managed exclusively by Electron. Edit the profile's `package.json` directly: add `"dsh-adb-easycast": "link:D:/path/to/dsh-adb-easycast"` to `dependencies`, add `"dsh-adb-easycast"` to `dsh.profile.bundles`, and run `pnpm install`. If an existing installation still uses the `dsh-phone-mirror` dependency key, replace it with the new package name when upgrading; internal configuration ids and existing data continue to work.
 
 </details>
 

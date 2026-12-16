@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="440" viewBox="0 0 1200 440" role="img" aria-labelledby="title desc">
-  <title id="title">dsh-phone-mirror Dual-Pipeline Architecture</title>
+<title id="title">dsh-adb-easycast Dual-Pipeline Architecture</title>
   <desc id="desc">Architecture diagram showing two independent device paths — Android over scrcpy 5.0.1 with screencap fallback, and iPhone or iPad on iOS 27+ over CoreDevice and a local Python sidecar — feeding the shared DSH sidebar tab for Worker decoding, AudioWorklet playback, and mouse/keyboard control.</desc>
 
   <defs>

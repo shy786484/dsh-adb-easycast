@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="440" viewBox="0 0 1200 440" role="img" aria-labelledby="title desc">
-  <title id="title">dsh-phone-mirror 双平台独立链路架构图</title>
+<title id="title">dsh-adb-easycast 双平台独立链路架构图</title>
   <desc id="desc">展示安卓（scrcpy 5.0.1 与 ADB 隧道，支持自动降级截图）和 iPhone / iPad（CoreDevice DisplayService 与本地 Python sidecar 直连）两条独立链路如何汇入 DSH 右侧栏的 Worker 解码、AudioWorklet 音频播放与键鼠反控。</desc>
 
   <defs>

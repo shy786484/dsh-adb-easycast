@@ -1,7 +1,26 @@
 # Changelog
 
 本项目遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
-`0.3.0` 是基于上游 `liyuhan7/dsh-phone-mirror` 的 `v0.2.4` / `main` 衍生的独立功能版本，发布在 [`shy786484/dsh-phone-mirror`](https://github.com/shy786484/dsh-phone-mirror)。
+`dsh-adb-easycast` 是基于上游 [`liyuhan7/dsh-phone-mirror`](https://github.com/liyuhan7/dsh-phone-mirror) 的 `v0.2.4` / `main` 衍生的独立增强版本，发布在 [`shy786484/dsh-adb-easycast`](https://github.com/shy786484/dsh-adb-easycast)。`0.3.0` 曾沿用上游包名 `dsh-phone-mirror`；从 `0.4.0` 起公开仓库名、发行包名与文档品牌统一为 `dsh-adb-easycast`。
+
+## [0.4.0] - 2026-12-16
+
+### Changed
+
+- **品牌与仓库更名**：GitHub 仓库由 `shy786484/dsh-phone-mirror` 更名为 [`shy786484/dsh-adb-easycast`](https://github.com/shy786484/dsh-adb-easycast)，保留 fork 关系、提交历史、`v0.3.0` tag 与 Release；旧 GitHub URL 由平台重定向。
+- **发行包更名**：`package.json` 的包名由 `dsh-phone-mirror` 更新为 `dsh-adb-easycast`，版本升至 `0.4.0`，发布资产更名为 `dsh-adb-easycast-0.4.0.tgz`；仓库、主页、issue 与安装说明全部指向新名称。
+- **产品描述更新**：GitHub About/主题、包描述、中英文 README、页头与架构 SVG、iOS bridge 与运行时说明统一使用 `dsh-adb-easycast`，并明确说明多设备并行投屏、焦点切换不中断、可手动调整并持久化的窗口。
+
+### Compatibility
+
+- 为避免破坏既有 profile、已保存的窗口尺寸与上游回归夹具，以下**内部技术标识**有意保留历史值而不随品牌重命名：宿主导出名与 `cordis.patch.yml` 中插件 `id`/`name`、`/dsh-phone-mirror/api` 路由、客户端模块 id/CSS id、页签类型、`localStorage` 尺寸键、`DSH_PHONE_MIRROR_IOS_*` / `PHONE_MIRROR_*` 环境变量、手机端 scrcpy jar 路径，以及上游 iOS 运行时 npm 包名。
+- 多设备会话独立性、单设备「先连接、再断开」流程与旧客户端仅带 `tabId` 的语义均与 `0.3.0` 相同，无新增依赖。
+
+### Verification
+
+- `node --test test/session-manager.test.mjs`：12 项通过。
+- `npm run check`（含 `build:check`）：通过，`client.bundle.js` 与更新后的源码一致。
+- `npm test`：上游既有 37 项回归测试全部通过。
 
 ## [0.3.0] - 2026-12-16
 
@@ -33,4 +52,5 @@
 - `npm run check`（含 `build:check`）：通过。
 - `npm test`：上游既有 37 项回归测试全部通过。
 
-[0.3.0]: https://github.com/shy786484/dsh-phone-mirror/releases/tag/v0.3.0
+[0.4.0]: https://github.com/shy786484/dsh-adb-easycast/releases/tag/v0.4.0
+[0.3.0]: https://github.com/shy786484/dsh-adb-easycast/releases/tag/v0.3.0

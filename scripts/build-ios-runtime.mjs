@@ -182,7 +182,7 @@ async function main() {
   const runtimePackage = {
     name: PACKAGE_NAME,
     version: String(args.version),
-    description: 'dsh-phone-mirror 的 iOS 运行时：可移植 CPython 与 pymobiledevice3、PyAV',
+      description: 'dsh-adb-easycast（兼容历史 dsh-phone-mirror 插件）的 iOS 运行时：可移植 CPython 与 pymobiledevice3、PyAV',
     license: 'MIT',
     os: ['win32'],
     cpu: ['x64'],
@@ -198,7 +198,7 @@ async function main() {
     '- PyAV（BSD-3-Clause）：<https://github.com/PyAV-Org/PyAV>',
     '- FFmpeg 动态库随 PyAV wheel 提供，LGPL-2.1-or-later，未做修改；具体许可以 wheel 内附带文件为准',
     '',
-    '本目录只在 `dsh-phone-mirror` 的 iOS bridge 子进程中按需加载，插件自身不静态链接以上组件。',
+      '本目录由 `dsh-adb-easycast`（兼容历史 `dsh-phone-mirror` 插件）的 iOS bridge 子进程按需加载，插件自身不静态链接以上组件。',
     ''
   ].join('\n'))
 

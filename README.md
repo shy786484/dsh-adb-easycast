@@ -1,14 +1,16 @@
 <p align="center">
-  <img src="./assets/readme/hero-zh.svg" width="100%" alt="dsh-phone-mirror：在 DSH 右侧栏实时投屏并反控安卓与 iPhone 手机，支持画面与 48 kHz 立体声同步转发">
+  <img src="./assets/readme/hero-zh.svg" width="100%" alt="dsh-adb-easycast：在 DSH 右侧栏多设备投屏并反控安卓与 iPhone，支持独立焦点、可调整的持久化窗口，以及画面与 48 kHz 立体声同步转发">
 </p>
 
 <p align="center">
   <a href="./README.en.md">English</a> · <strong>中文</strong> &nbsp;&nbsp;|&nbsp;&nbsp;
-  <a href="https://github.com/liyuhan7/dsh-phone-mirror/actions/workflows/ci.yml"><img src="https://github.com/liyuhan7/dsh-phone-mirror/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
+  <a href="https://github.com/shy786484/dsh-adb-easycast/actions/workflows/ci.yml"><img src="https://github.com/shy786484/dsh-adb-easycast/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT License"></a>
 </p>
 
 在 DSH 里处理任务时，回消息、看通知或刷视频都不用反复拿起手机。安装这个插件后，DSH 右侧栏会提供一个「手机」页签，把安卓设备或 iPhone 的实时画面和声音直接带到桌面，并用电脑的鼠标和键盘反控操作。
+
+**dsh-adb-easycast** 是基于上游 [`liyuhan7/dsh-phone-mirror`](https://github.com/liyuhan7/dsh-phone-mirror) 的独立增强版。它在原有双平台投屏与反控能力之上，增加了多设备并行会话、无中断的焦点切换，以及每台设备独立、可手动调整并自动持久化的投屏窗口。升级与版本说明见 [CHANGELOG.md](CHANGELOG.md)。
 
 <p align="center">
   <img src="./docs/example.png" width="100%" alt="DSH Desktop 右侧栏中的手机实时投屏界面示例，左侧为 DSH 对话区，右侧为投屏画面、状态栏与硬件工具栏">
@@ -17,7 +19,7 @@
 ## 工作原理
 
 <p align="center">
-  <img src="./assets/readme/architecture-zh.svg" width="100%" alt="dsh-phone-mirror 双平台独立链路架构图：安卓走 scrcpy 5.0.1 与 ADB 隧道，iOS 27+ 走 CoreDevice 与本地 Python sidecar，共同汇入 DSH 侧边栏的 Worker 解码与 AudioWorklet 音频播放">
+  <img src="./assets/readme/architecture-zh.svg" width="100%" alt="dsh-adb-easycast 双平台独立链路架构图：安卓走 scrcpy 5.0.1 与 ADB 隧道，iOS 27+ 走 CoreDevice 与本地 Python sidecar，共同汇入 DSH 侧边栏的 Worker 解码与 AudioWorklet 音频播放">
 </p>
 
 插件针对安卓和苹果设备分别维护了独立链路，不要求手机越狱或额外安装客户端：
@@ -48,17 +50,19 @@
 ### 1. 安装插件
 
 ```bash
-# 从 npm 安装（推荐，含预构建产物）
-dsh plugin --profile <profile> add dsh-phone-mirror
+# 安装 dsh-adb-easycast v0.4.0（推荐：锁定本仓库的发布 tag，包含预构建产物）
+dsh plugin --profile <profile> add "github:shy786484/dsh-adb-easycast#v0.4.0"
 
-# 或从 GitHub 仓库安装
-dsh plugin --profile <profile> add "github:liyuhan7/dsh-phone-mirror"
+# 也可以固定到本仓库的发布分支
+dsh plugin --profile <profile> add "github:shy786484/dsh-adb-easycast#dsh-adb-easycast"
 ```
+
+发布包名已更名为 `dsh-adb-easycast`。为了不破坏已有 profile、旧客户端与已保存的窗口尺寸，插件内部 id、HTTP API 路径、页签/本地存储键、兼容环境变量，以及上游 iOS 运行时 npm 包的名称仍保留历史 `dsh-phone-mirror` / `phone-mirror` 标识。
 
 首次连接时，插件会按需自动准备平台依赖：
 
 - **安卓**：自动下载 `platform-tools`（约 8 MB）到插件目录；也可以手动执行 `npm run fetch:tools`，或在配置里填写 `adbPath` 复用系统已有的 `adb`。
-- **iOS**：Windows x64 运行时（嵌入式 Python + `pymobiledevice3` + `PyAV`，压缩包约 100 MB）会通过 npm 可选依赖安装；如果缺失或被跳过，首次连接时会自动从 Release 下载到 `~/.dsh/phone-mirror-ios-runtime/`，两者都不可用才回退到本机 Python 3.11+。
+- **iOS**：Windows x64 运行时（嵌入式 Python + `pymobiledevice3` + `PyAV`，压缩包约 100 MB）会通过兼容历史名称的 npm 可选依赖安装；如果缺失或被跳过，首次连接时会自动从上游 `liyuhan7/dsh-phone-mirror` 的 `ios-runtime-v1` Release 下载到兼容缓存目录 `~/.dsh/phone-mirror-ios-runtime/`，两者都不可用才回退到本机 Python 3.11+。
 
 ### 2. 连接安卓
 
@@ -127,7 +131,7 @@ Windows 可能把 USB 接口绑定到了厂商驱动（例如华为 HDB）。打
 <details>
 <summary><strong><code>dsh plugin</code> 提示无法修改 desktop profile</strong></summary>
 
-desktop profile 由 Electron 独占管理。直接编辑该 profile 的 `package.json`，在 `dependencies` 中添加 `"dsh-phone-mirror": "link:D:/path/to/dsh-phone-mirror"`，将插件名加入 `dsh.profile.bundles`，然后运行 `pnpm install`。
+desktop profile 由 Electron 独占管理。直接编辑该 profile 的 `package.json`，在 `dependencies` 中添加 `"dsh-adb-easycast": "link:D:/path/to/dsh-adb-easycast"`，将 `"dsh-adb-easycast"` 加入 `dsh.profile.bundles`，然后运行 `pnpm install`。已有安装若仍使用 `dsh-phone-mirror` 依赖键，可在升级时替换为该包名；插件内部配置 id 与历史数据会自动沿用。
 
 </details>
 
