@@ -80,12 +80,16 @@ Once connected, live video appears in the sidebar and the header displays `devic
 
 ## Using the Panel
 
+- **Multiple devices at once**: Connect several Android / iPhone devices simultaneously. Each device keeps its own live mirror card; clicking a card or the "current device" switch only moves display and input focus without rebuilding or interrupting any device's session. Each card's Disconnect button ends only that device.
+- **Resizable mirror windows**: Drag the striped grip at the bottom-right of a card to resize just that device's window (`260–1600 × 220–1600 px`). Arrow keys nudge by `20px` (`80px` with `Shift`); double-click the grip, press `Enter` / `Home`, or use the reset button in the card header to return to the automatic layout. Custom sizes are stored per device in browser `localStorage` and survive refreshes and reconnects.
 - **Video & touch**: Click, long-press, drag, and mouse-wheel scroll map to native device gestures. Click "重建画面" to request a fresh keyframe if video turns black or stalls, and use "全屏 / 退出全屏" to toggle fullscreen.
 - **Android keyboard**: Click the screen to capture keys (`Esc` releases focus). ASCII characters inject per key; composed CJK text pastes through the clipboard.
 - **iOS keyboard**: Click the screen to capture keys. Switch your desktop IME to English and type pinyin so the phone's IME composes with its on-screen candidate bar (select with digits, space, or enter). `Esc` forwards to the phone, `Ctrl+Space` switches keyboard language, and rotating the phone returns the on-screen keyboard.
 - **Toolbar buttons**: Android provides Back, Home, Recents, Vol-, Vol+, Power, Rotate, Notifications, and Fullscreen; iOS provides Home, Recents, Vol-, Vol+, Power, Rotate, Notifications, Control Center, and Fullscreen.
 - **Audio & quality**: The speaker button toggles mute (disabled when audio or a decoder is unavailable). If sound drops after switching into games or other apps, click "重建音频" to restart the audio stream without interrupting video. Quality presets (720 / 1080 / 1600) apply to Android only; iOS always streams at native resolution.
 - **Wireless controls**: Dropped iOS wireless sessions auto-reconnect within 90 seconds. Clicking "断开连接" at the bottom stops wireless mirroring and removes the wireless entry from the list while keeping pairing records.
+
+See [CHANGELOG.md](CHANGELOG.md) for release notes.
 
 ## Configuration
 
