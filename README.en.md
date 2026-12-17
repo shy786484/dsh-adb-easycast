@@ -50,8 +50,8 @@ Stream parsing and decoding run inside a Worker so DSH chat rendering does not s
 ### 1. Install the plugin
 
 ```bash
-# Install dsh-adb-easycast v0.5.0 (recommended: pin the release tag with prebuilt artifacts)
-dsh plugin --profile <profile> add "github:shy786484/dsh-adb-easycast#v0.5.0"
+# Install dsh-adb-easycast v0.6.0 (recommended: pin the release tag with prebuilt artifacts)
+dsh plugin --profile <profile> add "github:shy786484/dsh-adb-easycast#v0.6.0"
 
 # Or pin the release branch of this repository
 dsh plugin --profile <profile> add "github:shy786484/dsh-adb-easycast#dsh-adb-easycast"
@@ -97,6 +97,58 @@ Once connected, live video appears in the sidebar and the header displays `devic
 
 See [CHANGELOG.md](CHANGELOG.md) for release notes.
 
+## MCP tool service (optional)
+
+Starting with `v0.6.0`, the plugin also exposes a standard **MCP (Model Context Protocol, JSON-RPC 2.0)** tool service. The in-host HTTP entry and standalone stdio entry share the JSON-RPC service layer in `lib/mcp/server.js` and the same `lib/mcp/tools.js` registry, argument validation, result envelopes, and error model. Full setup steps, per-tool schema/examples/return fields, and the platform matrix are in **[docs/mcp.md](docs/mcp.md)** (Chinese).
+
+### Two transports
+
+- **In-host HTTP (stateless)**: enabled by default at the read-only, same-origin endpoint `POST /dsh-adb-easycast/mcp` on the same DSH Web server; accepts only loopback same-origin requests. `403` for cross-origin/non-loopback access, `405` for non-`POST`, `415` for non-JSON `Content-Type`, and `413` when the body exceeds **1 MiB**. The body is one JSON-RPC object; batch arrays are not accepted and no SSE is offered. No MCP session is stored and `initialize` is not mandatory before calls; JSON-RPC notifications (no `id`) return **`202`** with an empty body. It shares the plugin process's session hub and default focus with the sidebar. `mcpEnabled: false` disables only this entry.
+- **Standalone stdio (NDJSON)**: `package.json` exposes the `easycast-mcp` command (`lib/mcp/stdio.js`; it can also be started with `node`). One UTF-8 JSON-RPC message per line, no `Content-Length` framing; **`stdout` carries only valid JSON-RPC** while diagnostics and warnings go to `stderr`. Notifications produce no response line; responses correlate by `id`, not arrival order. Closing stdin (EOF) or receiving a termination signal releases sessions created by that process; OS-level signal injection has not been tested on Windows. It is an independent process, is not affected by `mcpEnabled`, and does not connect to sidebar sessions. Configure it with `ADB_PATH`, `EASYCAST_MCP_ALLOWED_PATHS`, and `EASYCAST_MCP_OUTPUT_DIR`.
+
+### The 18 `easycast_*` tools
+
+`tools/list` advertises the following tools (per-tool arguments such as `device?` follow the schema and [docs/mcp.md](docs/mcp.md#工具参数与返回字段), Chinese):
+
+| Group | Tool names |
+| --- | --- |
+| Devices and selection | `easycast_list_devices`, `easycast_select_device`, `easycast_get_device_state` |
+| Touch and keys | `easycast_tap`, `easycast_long_press`, `easycast_swipe`, `easycast_press_key` (`back`/`home`/`recents`/`volume_up`/`volume_down`/`volume_mute`) |
+| Screen and capture | `easycast_screenshot`, `easycast_screen_on`, `easycast_screen_off`, `easycast_unlock`, `easycast_record_screen` |
+| Apps and panels | `easycast_install_app`, `easycast_uninstall_app`, `easycast_notification_panel` (Android: notification shade / quick settings open and close; iOS: notification center / control center open) |
+| Text and files | `easycast_input_text`, `easycast_push_file`, `easycast_pull_file` |
+
+### Multi-device routing, structured results, and errors
+
+- **Multi-device targeting**: optional `device` accepts a full `deviceId` (such as `android:9429a549`) or a `serial`. Passing it explicitly never changes default focus. When omitted, resolution is "plugin's current default focus → the only available/connected device"; multiple available devices with no default fail with `DEVICE_AMBIGUOUS`, whose `details.candidates` is an array of summary objects. Only `easycast_select_device` sets the default device/input focus and may automatically prepare a session.
+- **Unified envelope**: on success `isError` is absent/`false`; both `content[0].text` and `structuredContent` contain `{ ok: true, tool, device?, data, warnings? }`. Screenshots also append an MCP image content item (`structuredContent` never embeds base64). Failures have `isError: true` with `{ ok: false, tool, error: { code, message, details?, retryable } }` as a tool result, not a top-level JSON-RPC protocol error.
+- **14 tool error codes**: `INVALID_PARAMS`, `PATH_NOT_ALLOWED`, `FILE_NOT_FOUND`, `FILE_IO_ERROR`, `DEVICE_NOT_FOUND`, `DEVICE_AMBIGUOUS`, `DEVICE_OFFLINE`, `ADB_UNAVAILABLE`, `SESSION_ERROR`, `NOT_SUPPORTED`, `UNLOCK_REQUIRES_USER`, `COMMAND_FAILED`, `TIMEOUT`, `INTERNAL_ERROR`. `retryable: true` applies only to `DEVICE_OFFLINE`, `ADB_UNAVAILABLE`, `SESSION_ERROR`, and `TIMEOUT`, meaning a retry may succeed after conditions change; it is not permission to auto-retry side-effecting operations. The other 10 are `false`. JSON-RPC protocol errors use `-32700` (parse error), `-32600` (invalid request), `-32601` (unknown method), `-32602` (invalid params/unknown tool, etc.), plus rare outer `-32603`.
+
+### Path allowlists, extension/size limits, and managed output
+
+`mcpOutputDir` is itself always an allowed managed output root: configured value first, then `EASYCAST_MCP_OUTPUT_DIR`, then `<DSH_HOME or ~/.dsh>/tmp/easycast-mcp`. `mcpAllowedPaths` (default `[]`) accepts only existing absolute directories and stores their canonical real paths; `EASYCAST_MCP_ALLOWED_PATHS` (`;`/`:` separated) adds more. Local input for `install_app`/`push_file` and explicit `screenshot`/`record_screen`/`pull_file` output paths must pass canonical `realpath` containment inside an allowed root; outside paths and escaping symlinks are rejected with `PATH_NOT_ALLOWED`. Extensions are checked case-insensitively on the actual path: APKs must end in `.apk`, explicit screenshots in `.png`, recordings in `.mp4` (`pull_file` has no extension restriction). APKs are capped at **1 GiB** and local uploads at **2 GiB**. Without an explicit output path, managed artifacts are saved under `screenshots/`, `recordings/`, or `pulled/` inside `mcpOutputDir` using generated names `<timestamp>-<safeSerial>-<random>…` (pulls keep a sanitized remote basename), returning canonical absolute path, actual bytes, and SHA-256. `mcpOutputDir` is not an isolation sandbox; keep allowed roots minimal.
+
+### Platform support
+
+- **Android**: all 18 tools are implemented. Regular tap, swipe, key, screenshot, screen recording, install/uninstall, notification panel, and file transfer use `adb` directly (using scrcpy's clipboard channel when needed); opening the sidebar mirror first is not required. `notification_panel` with `control_center` returns `NOT_SUPPORTED` on Android.
+- **Clipboard semantics of `input_text`**: Android first reuses/ensures a scrcpy session and forces `SET_CLIPBOARD` paste for all text (ASCII, Chinese, Unicode, line breaks), which **overwrites the device clipboard**. Only when scrcpy is unavailable/degraded and the text is printable ASCII without `%` does it fall back to `adb input text`, with an `INPUT_FALLBACK` warning that the IME may rewrite it; all other text is rejected as a whole with `NOT_SUPPORTED`, never partially typed. iOS sends only ASCII representable by the existing HID key table and rejects the rest as a whole.
+- **iOS**: reuses existing CoreDevice sidecar capabilities: tap, long press, swipe, mapped keys, opening notification/control center, mapped ASCII text, and automatic sessions. Screenshot, recording, install/uninstall, push/pull, screen on/off, unlock, unsupported control center/keys/characters explicitly return `NOT_SUPPORTED` rather than pretending to succeed.
+
+### Verification status and known limits (honest boundary)
+
+**Passed**: `npm run check` (including `build:check`); `npm test` exit 0 (7 original scripts 37 cases, `mcp-protocol` 23, `mcp-tools` 30); `node --test test/session-manager.test.mjs` 12/12; independent protocol/schema/negative suite 119/119; independent host HTTP suite 22/22; `npm pack --dry-run`. **Independent low-risk real-device subset passed (Android)**: selection/focus 11/11, `back/home/recents` 6/6, `tap`/long press/one narrowly authorized ASCII `input_text` 10/10, `swipe` 6/6, `screenshot` 10/10, `notification_panel` 6/6, `push_file/pull_file` 16/16, `record_screen` 11/11, and read-only discovery/directed checks over three devices including mDNS serials with spaces/parentheses 5/5. The device was returned to its home screen; no probe, session, or device temp files remained.
+
+**Not passed or not verified — never reported as passing**:
+
+- **`screen_off → screen_on → unlock`**: during independent acceptance, `easycast_screen_off` succeeded and the device entered Dozing. A subsequent `easycast_screen_on` call ended with the stdio child exiting after about `205ms` with code `3221226505` (`0xC0000409`), no JSON-RPC response, and empty stderr; the device stopped at a PIN/biometric secure lock screen and was manually unlocked by the user. Real-device retesting of these three tools is **permanently frozen**; no lock credentials are set and secure locks are never bypassed. The cause is recorded only as a high-confidence hypothesis (Windows + Node native fastfail in the current environment; no native dump exists, so it is not proven and is not attributed to `screen_on` business logic). Offline fake-adb replay is normal, and offline `unlock` returns `UNLOCK_REQUIRES_USER` without bypassing credentials. `locked:false` only means nothing currently covers the screen; it does not mean the device has no PIN/pattern/biometric credential.
+- **Actual volume-key effect**: `volume_up` / `volume_down` / `volume_mute` return `delivered:true`, meaning only that the key event was delivered. On the tested device `STREAM_MUSIC` stayed at `index=0 / Muted=true` with no observable change; the real effect is unproven, this is not treated as a keycode-mapping bug, and no retest was run.
+- **App install/uninstall success chain**: installing the harmless self-built probe `dev.easycast.mcpverify` was rejected by the OEM with `INSTALL_FAILED_USER_RESTRICTED: Install canceled by user`; the tool correctly returned a readable `COMMAND_FAILED`. The probe was never installed, and uninstalling a nonexistent package returned `COMMAND_FAILED`. Failure paths passed, the install→uninstall success chain did not, and no permissions were bypassed and nothing remained installed.
+- **iOS real device**: no iPhone or usable runtime is available on this machine; verification is offline fake/unit tests only, not physical iPhone validation.
+- **Unicode/emoji `input_text`**: not injected on a real device during independent acceptance; only offline/implementer testing covers it. The narrowly authorized real-device ASCII injection overwrote the device clipboard with `easycast verify 123`, and **the previous contents cannot be recovered** (overwriting the clipboard is expected on the Android main path).
+- **Non-blocking advisory**: 21 non-`device` properties in `tools/list` `inputSchema` lack `description`; this does not affect invocation.
+
+**Existing behavior unchanged**: old `/dsh-adb-easycast/api/*` routes (including `/control` and `/stream`), compatibility aliases, client UI, and default config values are untouched; `client.bundle.js` is unchanged.
+
 ## Configuration
 
 Override defaults in your profile's `cordis.patch.yml`:
@@ -120,6 +172,9 @@ Override defaults in your profile's `cordis.patch.yml`:
 | `adbPath` | empty | Custom `adb` binary path; uses the bundled copy when empty |
 | `serverJar` | empty | Custom `scrcpy-server.jar` path |
 | `iosWirelessHost` | empty | Manual iPhone wireless IPv4 (e.g., `10.4.53.159`), overriding the learned address |
+| `mcpEnabled` | `true` | Whether to register the in-host MCP route `POST /dsh-adb-easycast/mcp`; does not affect the sidebar or standalone stdio |
+| `mcpAllowedPaths` | `[]` | Extra existing absolute roots, checked on canonical paths so symlink escapes are rejected; missing entries are ignored |
+| `mcpOutputDir` | empty | Managed output directory and always-allowed output root; falls back to `EASYCAST_MCP_OUTPUT_DIR`, then `<DSH_HOME or ~/.dsh>/tmp/easycast-mcp` |
 
 ## FAQ
 
@@ -162,6 +217,7 @@ DRM-protected video apps on Android render black over secure `MediaCodec` surfac
 
 - [docs/ios.md](docs/ios.md): iPhone / iPad setup, direct pipeline notes, wireless tips, and troubleshooting (Chinese)
 - [docs/debugging.md](docs/debugging.md): Per-brand Android USB and wireless debugging setup (Chinese)
+- [docs/mcp.md](docs/mcp.md): MCP client setup, configuration, 18 tools with parameter tables and examples, error codes, platform matrix, and verification scope (Chinese)
 - [THIRD-PARTY.md](THIRD-PARTY.md): Third-party components and licenses (Chinese)
 
 Released under the MIT License — see [LICENSE](./LICENSE).

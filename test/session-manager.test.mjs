@@ -6,11 +6,11 @@ import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import * as frames from '../lib/core/frames.js'
 
-// 与上游 scripts/wireless-disconnect.test.mjs 相同，从宿主入口的源码提取导出类。
-// 这样测试既不依赖 DSH 私有包，又直接覆盖生产入口中内联的会话中心实现。
+// 会话中心现已从宿主入口提取到零外部依赖的 lib/core/session-hub.js，
+// 这里直接加载该核心模块的源码；仍不依赖 DSH 私有包，并覆盖宿主与 standalone 共用的同一实现。
 const frameModule = frames
 const { KIND } = frameModule
-const entry = new URL('../lib/index.js', import.meta.url)
+const entry = new URL('../lib/core/session-hub.js', import.meta.url)
 const source = readFileSync(entry, 'utf8')
   .replace(/\r\n/g, '\n')
   .replace(/^import .*\n/gm, '')

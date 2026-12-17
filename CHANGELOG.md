@@ -1,7 +1,37 @@
 # Changelog
 
 本项目遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
-`dsh-adb-easycast` 是基于上游 [`liyuhan7/dsh-phone-mirror`](https://github.com/liyuhan7/dsh-phone-mirror) 的 `v0.2.4` / `main` 衍生的独立增强版本，发布在 [`shy786484/dsh-adb-easycast`](https://github.com/shy786484/dsh-adb-easycast)。`0.3.0` 曾沿用上游包名 `dsh-phone-mirror`；从 `0.4.0` 起公开仓库名、发行包名与文档品牌统一为 `dsh-adb-easycast`；`0.5.0` 起安装与运行身份也完全独立，可与旧插件共存。
+`dsh-adb-easycast` 是基于上游 [`liyuhan7/dsh-phone-mirror`](https://github.com/liyuhan7/dsh-phone-mirror) 的 `v0.2.4` / `main` 衍生的独立增强版本，发布在 [`shy786484/dsh-adb-easycast`](https://github.com/shy786484/dsh-adb-easycast)。`0.3.0` 曾沿用上游包名 `dsh-phone-mirror`；从 `0.4.0` 起公开仓库名、发行包名与文档品牌统一为 `dsh-adb-easycast`；`0.5.0` 起安装与运行身份也完全独立，可与旧插件共存；`0.6.0` 新增可选 MCP 工具服务（宿主 HTTP 与独立 stdio）。
+
+## [0.6.0] - 2026-12-17
+
+### Added
+
+- **共用 JSON-RPC 2.0 服务与 18 个 `easycast_*` 工具**：`lib/mcp/server.js` 提供 `initialize`、`ping`、`tools/list`、`tools/call`、协议版本协商、标准错误与防原型污染；`lib/mcp/tools.js` 注册 `easycast_list_devices`、`easycast_select_device`、`easycast_get_device_state`、`easycast_tap`、`easycast_long_press`、`easycast_swipe`、`easycast_screenshot`、`easycast_press_key`、`easycast_screen_on`、`easycast_screen_off`、`easycast_unlock`、`easycast_record_screen`、`easycast_install_app`、`easycast_uninstall_app`、`easycast_notification_panel`、`easycast_input_text`、`easycast_push_file`、`easycast_pull_file`。成功 envelope 为 `{ok:true,tool,device?,data,warnings?}`（`content[0].text` 与 `structuredContent` 同步，截图另附 MCP image 且 `structuredContent` 不含 base64）；失败为 `isError:true` 的 `{ok:false,tool,error:{code,message,details?,retryable}}`。共 14 个工具错误码：`INVALID_PARAMS`、`PATH_NOT_ALLOWED`、`FILE_NOT_FOUND`、`FILE_IO_ERROR`、`DEVICE_NOT_FOUND`、`DEVICE_AMBIGUOUS`、`DEVICE_OFFLINE`、`ADB_UNAVAILABLE`、`SESSION_ERROR`、`NOT_SUPPORTED`、`UNLOCK_REQUIRES_USER`、`COMMAND_FAILED`、`TIMEOUT`、`INTERNAL_ERROR`；仅 `DEVICE_OFFLINE`/`ADB_UNAVAILABLE`/`SESSION_ERROR`/`TIMEOUT` 为 `retryable:true`。
+- **宿主内 HTTP 入口（无状态）**：新增只读同源 `POST /dsh-adb-easycast/mcp`，挂载于 DSH Web 服务；非回环/跨源 `403`、非 POST `405`、非 JSON `415`、正文超过 **1 MiB** `413`，单对象 JSON-RPC 不接受批量，无 SSE、不保存 MCP 会话，通知返回 **`202`** 空正文。与侧边栏共用既有会话中心和默认焦点；由新配置 `mcpEnabled`（默认 `true`）控制是否注册。原有 `/dsh-adb-easycast/api/*`、旧兼容别名、客户端 bundle 与旧配置默认值保持不变。
+- **独立 stdio 入口（NDJSON）**：新增 `easycast-mcp` bin（`lib/mcp/stdio.js`），一行一条 UTF-8 JSON-RPC，**`stdout` 仅写合法 JSON-RPC**，诊断/警告只写 `stderr`，通知无响应行，按 `id` 关联不保证顺序；EOF/终止信号释放本进程会话；Windows 下未做 OS 级信号注入实测。通过 `ADB_PATH`、`EASYCAST_MCP_ALLOWED_PATHS`、`EASYCAST_MCP_OUTPUT_DIR` 配置，拥有独立进程内设备会话，不受宿主 `mcpEnabled` 影响。
+- **主机文件边界与托管产物**：新增 `mcpAllowedPaths`（默认 `[]`，只接受实际存在的绝对目录并取规范真实路径；`EASYCAST_MCP_ALLOWED_PATHS` 追加）供 APK 安装、本地上传与显式输出路径使用；`mcpOutputDir`（默认空，依次回退 `EASYCAST_MCP_OUTPUT_DIR` 与 `<DSH_HOME 或 ~/.dsh>/tmp/easycast-mcp`）本身也是始终允许的托管输出根，接收省略输出路径的截图、录屏与拉取文件，返回规范绝对路径、实际字节数和 SHA-256。所有主机输入/输出规范真实路径必须位于允许根内，拒绝越界符号链接（`PATH_NOT_ALLOWED`）；扩展名校验 `.apk`/`.png`/`.mp4` 不区分大小写（`pull_file` 输出不限定），APK 上限 **1 GiB**、上传文件上限 **2 GiB**；托管输出命名到 `screenshots/`、`recordings/`、`pulled/`（`<timestamp>-<safeSerial>-<随机值>`，拉取保留清理后的远端 basename）。`mcpOutputDir` 不是安全隔离沙箱。
+- **多设备路由与平台适配**：工具可选 `device` 接受 `deviceId` 或 `serial`，显式传入不改变默认焦点；省略时按默认焦点 → 唯一可用/在线设备解析，多台且无默认返回 `DEVICE_AMBIGUOUS`（`details.candidates` 为设备摘要对象数组）；仅 `easycast_select_device` 修改默认焦点。Android 工具层实现全部 18 项，常规操作直接经 `adb`，`input_text` 优先自动确保 scrcpy 会话并强制 `SET_CLIPBOARD` 粘贴全部文本（ASCII/中文/Unicode，**覆盖设备剪贴板**）；仅 scrcpy 不可用/降级且为不含 `%` 的纯可打印 ASCII 时回退 `adb input text` 并附 `INPUT_FALLBACK` 警告（IME 可能改写），其余整次 `NOT_SUPPORTED`。`notification_panel` 在 Android 支持通知栏/快捷设置 open/close、`control_center` 为 `NOT_SUPPORTED`。iOS 仅复用现有 sidecar 可做项（点按/长按/滑动/映射按键/通知或控制中心 open/映射 ASCII 文本/会话），其余（截图、录屏、安装卸载、推拉文件、亮熄屏、解锁、不支持的按键/面板/字符）明确 `NOT_SUPPORTED`。
+- **MCP 文档**：新增 [docs/mcp.md](docs/mcp.md)，覆盖两种传输、配置与环境变量、白名单/托管产物、协议与结果模型、多设备选择、18 工具逐项 title/参数/返回/示例/平台矩阵、14 个工具错误码及 `retryable`；中英文 README 补充共用服务、两种接入、18 个工具名、错误与多设备规则、路径边界、平台适配和如实验收范围。
+
+### Compatibility
+
+- MCP 是叠加能力：不改变旧 `/dsh-adb-easycast/api/*`（含 `/status`、`/connect`、`/disconnect`、`/activate`、`/select`、`/control`、`/adb/*`、`/stream` 及 worklet/engine 资源）的路径、方法或语义，旧 `/control` 仍只发往当前焦点设备。
+- 不新增第三方运行时依赖；会话中心提取到 `lib/core/session-hub.js` 供宿主与 stdio 共用，宿主继续导出原有符号；新增后台连接 `activate:false` 与按设备 `dispatch`，旧客户端未传新选项时保持原有焦点/控制语义。
+- iOS 能力沿用现有 CoreDevice sidecar，仅通过模拟测试验证；iOS 真机验收不在本机范围内，详见 [docs/mcp.md](docs/mcp.md) 的“验证范围与已知限制”。
+
+### Verification（独立验收结果）
+
+- **自动化与协议通过**：`npm run check` 退出 0（全部源码语法检查 + `build:check`）；`npm test` 退出 0（原有 7 脚本 **37/37** + `mcp-protocol` **23/23** + `mcp-tools` **30 passed / 0 failed**）；`node test/session-manager.test.mjs` **12/12**；独立协议/schema/负向套件 **119/119**；独立宿主 HTTP 套件 **22/22**；`npm pack --dry-run` 退出 0 且包含 `lib/mcp/*` 与 `docs/mcp.md`。
+- **Android 真机独立验收：低风险子集通过**（每步先只读确认 Awake 且无锁屏遮挡，关键截图人工目检）：多设备发现/选屏/焦点不变性 11/11；三设备含空格括号 mDNS serial 只读发现与定向 5/5；`back/home/recents` 按键 6/6；`tap`/`long_press`/唯一窄授权 ASCII `input_text` 10/10（清理回桌面 5/5，精确输入 `easycast verify 123`）；`swipe` 6/6；`screenshot` 10/10（真实 PNG 1080×2400，托管与显式路径、文件/哈希/base64/结构化无 base64）；`notification_panel` 6/6（通知栏/快捷设置真实开合）；`push_file`/`pull_file` 最终 16/16（两允许根、哈希与逐字节一致、设备临时件清理）；`record_screen` 最终 11/11（真实可解析 MP4 `ftyp/mdat/moov`，设备临时件无残留）。最终只读现场：`9429a549` 为用户解锁后的 `Awake`、非锁屏、`com.miui.home` 桌面；探针未安装、无 scrcpy/测试进程、无 `/data/local/tmp/easycast-*`、包数 511、三台 Android 在线。
+- **未通过/未验证（不得写成通过）**：
+  - **`screen_off → screen_on → unlock`**：独立验收中 `easycast_screen_off` 成功并进入 Dozing；随后 `easycast_screen_on` 调用约 **205ms** 后 MCP stdio 子进程异常退出，退出码 **`3221226505`（`0xC0000409`）**，无 JSON-RPC 回包、stderr 为空，设备停在需要 PIN/指纹的安全锁屏，由用户手动解锁。真机复测**永久冻结**。离线 fake-adb 回放 `screen_on` 正常（继承/清除 `NODE_OPTIONS` 均通过），离线 `unlock` 在安全锁屏返回 `UNLOCK_REQUIRES_USER` 且不输入凭据；均不替代真机。根因仅记为**高置信度假设（当前 Windows 11 Build 26300 + Node v24.15.0 原生 fast-fail，缺 native dump，未证；不认定为 `screen_on` 业务逻辑错误）**。`locked:false` 不代表无锁屏凭据，`screen_on` 只唤醒不解除安全锁。
+  - **音量键真实效果未证实**：`volume_up/down/mute` 返回 `delivered:true`（仅按键事件成功下发），该机 `STREAM_MUSIC` 始终 `index=0 / Muted=true`，无可观察变化；不认定键码映射 bug，未重测。
+  - **安装/卸载成功链未通过**：自建探针 `dev.easycast.mcpverify` 安装被 OEM 拒绝 `INSTALL_FAILED_USER_RESTRICTED: Install canceled by user`，工具正确返回可读 `COMMAND_FAILED`；探针始终未安装、无残留，卸载不存在包返回 `COMMAND_FAILED`（错误路径通过）。
+  - **iOS 无真机**：仅离线 fake/单元测试，未做真实 iPhone 验证。
+  - **Unicode/emoji `input_text` 未独立真机注入**：仅离线/实现方测试；唯一授权 ASCII 注入覆盖设备剪贴板为 `easycast verify 123`，**原内容不可恢复**（Android 主路径覆盖剪贴板为已知行为）。
+  - **21 个非 `device` schema 属性缺 `description`**：独立协议套件 advisory，非阻断建议。
+- 文档采集与限制详见 [docs/mcp.md 的本机验证与已知限制](docs/mcp.md#本机验证与已知限制)；独立验收证据保存在仓库外，不随包分发。
 
 ## [0.5.0] - 2026-12-16
 
@@ -80,3 +110,4 @@
 [0.4.0]: https://github.com/shy786484/dsh-adb-easycast/releases/tag/v0.4.0
 [0.3.0]: https://github.com/shy786484/dsh-adb-easycast/releases/tag/v0.3.0
 [0.5.0]: https://github.com/shy786484/dsh-adb-easycast/releases/tag/v0.5.0
+[0.6.0]: https://github.com/shy786484/dsh-adb-easycast/releases/tag/v0.6.0

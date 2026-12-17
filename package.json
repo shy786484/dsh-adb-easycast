@@ -1,6 +1,6 @@
 {
   "name": "dsh-adb-easycast",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "dsh-adb-easycast：基于 dsh-phone-mirror 的独立增强版 DSH 投屏反控插件，支持 Android / iPhone 多设备并行投屏、焦点切换不中断，以及可手动调整并持久化的投屏窗口（ADB · scrcpy · WebCodecs · CoreDevice）",
   "type": "module",
   "license": "MIT",
@@ -31,6 +31,9 @@
     "url": "https://github.com/shy786484/dsh-adb-easycast/issues"
   },
   "main": "lib/index.js",
+  "bin": {
+    "easycast-mcp": "lib/mcp/stdio.js"
+  },
   "exports": {
     ".": {
       "default": "./lib/index.js"
@@ -64,10 +67,10 @@
   "scripts": {
     "build": "node scripts/build-client.mjs",
     "build:check": "node scripts/build-client.mjs --check",
-    "check": "node --check lib/index.js && node --check lib/core/frames.js && node --check lib/core/http.js && node --check lib/core/zip.js && node --check lib/providers/android/index.js && node --check lib/providers/android/control.js && node --check lib/providers/android/direct-session.js && node --check lib/providers/android/direct-worker.js && node --check lib/providers/ios/index.js && node --check lib/providers/ios/keymap.js && node --check lib/providers/ios/runtime.js && node --check lib/providers/ios/session.js && node --check lib/session.js && node --check lib/adb.js && node --check lib/protocol.js && node --check lib/audio-worklet.js && node --check lib/engine.js && node --check lib/engine-worker.js && npm run build:check",
+    "check": "node --check lib/index.js && node --check lib/core/frames.js && node --check lib/core/http.js && node --check lib/core/session-hub.js && node --check lib/core/zip.js && node --check lib/providers/device-errors.js && node --check lib/providers/android/index.js && node --check lib/providers/android/control.js && node --check lib/providers/android/direct-session.js && node --check lib/providers/android/direct-worker.js && node --check lib/providers/android/device-tools.js && node --check lib/providers/ios/index.js && node --check lib/providers/ios/keymap.js && node --check lib/providers/ios/runtime.js && node --check lib/providers/ios/session.js && node --check lib/providers/ios/device-tools.js && node --check lib/session.js && node --check lib/adb.js && node --check lib/protocol.js && node --check lib/audio-worklet.js && node --check lib/engine.js && node --check lib/engine-worker.js && node --check lib/mcp/server.js && node --check lib/mcp/http.js && node --check lib/mcp/host.js && node --check lib/mcp/runtime.js && node --check lib/mcp/stdio.js && node --check lib/mcp/tools.js && npm run build:check",
     "fetch:tools": "node scripts/fetch-tools.mjs",
     "build:ios-runtime": "node scripts/build-ios-runtime.mjs",
-    "test": "node scripts/ios-presenter.test.mjs && node scripts/ios-video.test.mjs && node scripts/ios-audio.test.mjs && node scripts/ios-wireless-host.test.mjs && node scripts/wireless-disconnect.test.mjs && node scripts/ios-runtime.test.mjs && node scripts/android-direct.test.mjs",
+    "test": "node scripts/ios-presenter.test.mjs && node scripts/ios-video.test.mjs && node scripts/ios-audio.test.mjs && node scripts/ios-wireless-host.test.mjs && node scripts/wireless-disconnect.test.mjs && node scripts/ios-runtime.test.mjs && node scripts/android-direct.test.mjs && node scripts/mcp-protocol.test.mjs && node scripts/mcp-tools.test.mjs",
     "prepublishOnly": "npm run check && npm test"
   },
   "dsh": {
