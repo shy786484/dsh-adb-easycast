@@ -10,6 +10,8 @@ import { runInNewContext } from 'node:vm'
 import * as http from '../lib/core/http.js'
 // 宿主入口已把会话中心提取为零依赖模块；vm 夹具去掉 import 行后需显式注入这些核心导出。
 import * as sessionHub from '../lib/core/session-hub.js'
+import { createPhoneActions } from '../lib/phone/actions.js'
+import { createEventLog, createHistoryStore, eventsPathFor, historyOptionsFromSettings } from '../lib/phone/history.js'
 
 const entry = new URL('../lib/index.js', import.meta.url)
 const source = readFileSync(entry, 'utf8').replace(/\r\n/g, '\n').replace(/^import .*\n/gm, '').replace(/^export /gm, '')
@@ -40,6 +42,12 @@ function fixture(iosProvider) {
   const schema = new Proxy(() => schema, { get: () => schema })
   const apply = runInNewContext(`${source.replaceAll('import.meta.url', 'entry')}\napply`, {
     ...http, ...sessionHub, entry, URL, readFileSync, existsSync, join, process, isIPv4, z: schema,
+    installSkillProvider: () => {},
+    createPhoneActions,
+    createHistoryStore,
+    historyOptionsFromSettings,
+    createEventLog,
+    eventsPathFor,
     createAndroidProvider: () => ({ status: async () => ({ devices: [] }) }),
     createIosProvider: () => iosProvider ?? provider,
     // 拔线监听用：测试里没有真实 usbmux，当作「USB 一直在」。

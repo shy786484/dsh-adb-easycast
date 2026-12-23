@@ -1,4 +1,4 @@
-// MCP 工具层离线验证：fake hub / android / ios / adb，不依赖真机或 iPhone 运行时。
+// 手机动作层离线验证：fake hub / android / ios / adb，不依赖真机或 iPhone 运行时。
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { EventEmitter } from 'node:events'
@@ -6,7 +6,7 @@ import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { delimiter, dirname, join, resolve } from 'node:path'
-import { createToolRegistry } from '../lib/mcp/tools.js'
+import { createPhoneActions } from '../lib/phone/actions.js'
 import { createScrcpyController } from '../lib/providers/android/control.js'
 import { createAndroidDeviceTools, countScrcpyTextChunks, encodeAdbInputText, parseAdbDevicesList, parseDisplays, parseForegroundApp, parseInputRotation, parseLocked, parseWakefulness, parseWindowRotation, parseWmSize, validatePng } from '../lib/providers/android/device-tools.js'
 import { firstUnmappableIosChar, iosPointToHid, iosScreen, iosSwipeSteps } from '../lib/providers/ios/device-tools.js'
@@ -279,7 +279,7 @@ function makeFakeHub({ entries = [], activeId = null, connectBehavior = null, di
 }
 
 async function setup(options = {}) {
-  const temp = options.temp ?? await mkdtemp(join(tmpdir(), 'easycast-mcp-test-'))
+  const temp = options.temp ?? await mkdtemp(join(tmpdir(), 'easycast-phone-test-'))
   if (!options.temp) temps.push(temp)
   const androidDevices = options.androidDevices ?? [{ serial: 'A1', state: 'device', model: 'Pixel 9', platform: 'android', connection: 'usb' }]
   const iosDevices = options.iosDevices ?? []
@@ -300,28 +300,22 @@ async function setup(options = {}) {
   })
   const settings = {
     mode: 'auto',
-    mcpAllowedPaths: [],
-    mcpOutputDir: join(temp, 'out'),
+    allowedPaths: [],
+    outputDir: join(temp, 'out'),
     ...(options.settings ?? {})
   }
   const env = options.env ?? {}
-  const registry = createToolRegistry({ hub, android, ios, getSettings: () => settings, env })
+  const registry = createPhoneActions({ hub, android, ios, getSettings: () => settings, env, onEvent: options.onEvent ?? null })
   return { registry, hub, android, ios, adb, settings, env, temp, preparing }
 }
 
 async function callTool(registry, shortName, args, { expectError = false } = {}) {
-  const name = `easycast_${shortName}`
+  const name = shortName.replace(/_/g, '-')
   const result = await registry.call(name, args)
-  assert.equal(typeof result?.isError, 'boolean', 'CallToolResult.isError 应为布尔')
-  assert.equal(typeof result.structuredContent, 'object')
-  assert.equal(result.structuredContent.tool, name)
-  assert.equal(result.content[0].type, 'text')
-  assert.deepEqual(JSON.parse(result.content[0].text), result.structuredContent, 'content[0].text 必须与 structuredContent 完全一致')
-  assert.equal(result.content[0].text, JSON.stringify(result.structuredContent))
-  assert.equal(result.isError, expectError, expectError ? `预期失败(${name})，实际成功：${result.content[0].text.slice(0, 300)}` : `预期成功(${name})，实际失败：${result.content[0].text.slice(0, 500)}`)
-  if (expectError) assert.equal(result.structuredContent.ok, false)
-  else assert.equal(result.structuredContent.ok, true)
-  return { result, envelope: result.structuredContent }
+  assert.equal(typeof result?.ok, 'boolean', '动作结果 ok 应为布尔')
+  assert.equal(result.action, name)
+  assert.equal(result.ok, !expectError, expectError ? `预期失败(${name})，实际成功：${JSON.stringify(result).slice(0, 300)}` : `预期成功(${name})，实际失败：${JSON.stringify(result).slice(0, 500)}`)
+  return { result, envelope: result }
 }
 
 const expectErrorCode = async (registry, name, args, code) => {
@@ -336,32 +330,32 @@ const expectErrorCode = async (registry, name, args, code) => {
 
 await test('工具发现：冻结的 18 个工具名、标题/描述/schema 与 additionalProperties:false', async () => {
   const { registry } = await setup()
-  assert.equal(registry.tools.length, 18)
-  const expected = ['easycast_list_devices', 'easycast_select_device', 'easycast_get_device_state', 'easycast_tap', 'easycast_long_press', 'easycast_swipe', 'easycast_screenshot', 'easycast_press_key', 'easycast_screen_on', 'easycast_screen_off', 'easycast_unlock', 'easycast_record_screen', 'easycast_install_app', 'easycast_uninstall_app', 'easycast_notification_panel', 'easycast_input_text', 'easycast_push_file', 'easycast_pull_file']
-  assert.deepEqual(registry.tools.map((tool) => tool.name), expected)
-  for (const tool of registry.tools) {
+  assert.equal(registry.actions.length, 18)
+  const expected = ['list-devices', 'select-device', 'get-device-state', 'tap', 'long-press', 'swipe', 'screenshot', 'press-key', 'screen-on', 'screen-off', 'unlock', 'record-screen', 'install-app', 'uninstall-app', 'notification-panel', 'input-text', 'push-file', 'pull-file']
+  assert.deepEqual(registry.actions.map((tool) => tool.name), expected)
+  for (const tool of registry.actions) {
     assert.equal(typeof tool.title, 'string')
     assert.ok(tool.title.length > 0)
     assert.equal(typeof tool.description, 'string')
     assert.ok(tool.description.length > 20)
     assert.equal(tool.inputSchema.type, 'object')
     assert.equal(tool.inputSchema.additionalProperties, false)
-    assert.ok(Object.keys(tool.inputSchema.properties).length > 0 || tool.name === 'easycast_list_devices')
+    assert.ok(Object.keys(tool.inputSchema.properties).length > 0 || tool.name === 'list-devices')
   }
-  const byName = Object.fromEntries(registry.tools.map((tool) => [tool.name, tool.inputSchema]))
-  assert.deepEqual(byName.easycast_list_devices, { type: 'object', properties: {}, additionalProperties: false })
-  assert.deepEqual(byName.easycast_tap.required, ['x', 'y'])
-  assert.equal(byName.easycast_tap.properties.x.maximum, 65535)
-  assert.equal(byName.easycast_long_press.properties.durationMs.default, 800)
-  assert.equal(byName.easycast_swipe.required.join(','), 'fromX,fromY,toX,toY')
-  assert.equal(byName.easycast_swipe.properties.durationMs.minimum, 50)
-  assert.equal(byName.easycast_press_key.properties.key.enum.join(','), 'back,home,recents,volume_up,volume_down,volume_mute')
-  assert.equal(byName.easycast_record_screen.properties.durationSec.maximum, 180)
-  assert.equal(byName.easycast_record_screen.properties.bitRate.minimum, 1000000)
-  assert.equal(byName.easycast_uninstall_app.properties.packageName.pattern, '^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+$')
-  assert.equal(byName.easycast_push_file.properties.remotePath.pattern, '^/[^\\u0000\\r\\n]*$')
-  assert.equal(byName.easycast_notification_panel.properties.panel.default, 'notifications')
-  assert.equal(byName.easycast_pull_file.required.join(','), 'remotePath')
+  const byName = Object.fromEntries(registry.actions.map((tool) => [tool.name, tool.inputSchema]))
+  assert.deepEqual(byName['list-devices'], { type: 'object', properties: {}, additionalProperties: false })
+  assert.deepEqual(byName.tap.required, ['x', 'y'])
+  assert.equal(byName.tap.properties.x.maximum, 65535)
+  assert.equal(byName['long-press'].properties.durationMs.default, 800)
+  assert.equal(byName.swipe.required.join(','), 'fromX,fromY,toX,toY')
+  assert.equal(byName.swipe.properties.durationMs.minimum, 50)
+  assert.equal(byName['press-key'].properties.key.enum.join(','), 'back,home,recents,volume_up,volume_down,volume_mute')
+  assert.equal(byName['record-screen'].properties.durationSec.maximum, 180)
+  assert.equal(byName['record-screen'].properties.bitRate.minimum, 1000000)
+  assert.equal(byName['uninstall-app'].properties.packageName.pattern, '^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+$')
+  assert.equal(byName['push-file'].properties.remotePath.pattern, '^/[^\\u0000\\r\\n]*$')
+  assert.equal(byName['notification-panel'].properties.panel.default, 'notifications')
+  assert.equal(byName['pull-file'].required.join(','), 'remotePath')
 })
 
 await test('参数校验：未知字段、类型/整数/枚举/范围/空必填均返回 INVALID_PARAMS', async () => {
@@ -400,12 +394,12 @@ await test('参数校验：未知字段、类型/整数/枚举/范围/空必填�
     await expectErrorCode(registry, name, args, 'INVALID_PARAMS')
   }
   // 未知工具不抛异常；非对象参数也是可读失败。
-  const unknown = await registry.call('easycast_nope', {})
-  assert.equal(unknown.isError, true)
-  assert.equal(unknown.structuredContent.error.code, 'INVALID_PARAMS')
-  const bad = await registry.call('easycast_tap', [])
-  assert.equal(bad.isError, true)
-  assert.equal(bad.structuredContent.error.code, 'INVALID_PARAMS')
+  const unknown = await registry.call('nope', {})
+  assert.equal(unknown.ok, false)
+  assert.equal(unknown.error.code, 'INVALID_PARAMS')
+  const bad = await registry.call('tap', [])
+  assert.equal(bad.ok, false)
+  assert.equal(bad.error.code, 'INVALID_PARAMS')
   assert.equal(adb.calls.length, 0, '校验失败时不得触碰 adb')
 })
 
@@ -436,7 +430,7 @@ await test('list_devices：合并/排序/去重、mDNS 修正为 wifi、默认�
   assert.deepEqual(data.providers.ios, { ok: true, error: '', preparing: false })
   assert.deepEqual(data.devices.map((device) => device.deviceId), ['android:A1', 'android:adb-abc._adb-tls-connect._tcp', 'ios:UDID1', 'ios:UDID2', 'ios:UDID3'])
   const wifi = data.devices.find((device) => device.serial.includes('_adb-tls-connect._tcp'))
-  assert.equal(wifi.connection, 'wifi', 'MCP 层应修正 mDNS 无线串的连接类型')
+  assert.equal(wifi.connection, 'wifi', '动作层应修正 mDNS 无线串的连接类型')
   const first = data.devices.find((device) => device.deviceId === 'android:A1')
   assert.deepEqual(Object.keys(first).sort(), ['available', 'connection', 'deviceId', 'model', 'platform', 'serial', 'session', 'state'].sort())
   assert.equal(first.session.state, 'running')
@@ -482,12 +476,12 @@ await test('list_devices：单个 provider 失败保持 ok:true + warnings；两
   thrown.android.status = async () => { throw new Error('boom android') }
   thrown.ios.status = async () => { throw new Error('boom ios') }
   const third = await callTool(thrown.registry, 'list_devices', {})
-  assert.equal(third.result.isError, false)
+  assert.equal(third.result.ok, true)
   assert.match(third.envelope.providers?.android?.error ?? third.envelope.data.providers.android.error, /状态读取异常/)
   assert.deepEqual(third.envelope.warnings.map((item) => item.code), ['ANDROID_UNAVAILABLE', 'IOS_UNAVAILABLE'])
 })
 
-await test('list_devices：含空格的 mDNS 无线 serial 由 MCP 层健壮恢复，不改变旧 provider.status 输出', async () => {
+await test('list_devices：含空格的 mDNS 无线 serial 由 动作层健壮恢复，不改变旧 provider.status 输出', async () => {
   const rawList = [
     'List of devices attached',
     '9429a549               device product:fuxi model:2211133C device:fuxi transport_id:7',
@@ -589,7 +583,7 @@ await test('默认路由错误：多候选 DEVICE_AMBIGUOUS、同 serial 跨平�
   assert.equal(error.details.candidates.length, 3)
   for (const item of error.details.candidates) assert.deepEqual(Object.keys(item).sort(), ['available', 'deviceId', 'model', 'platform', 'serial'].sort())
   assert.match(error.message, /device/)
-  assert.match(error.message, /easycast_select_device/)
+  assert.match(error.message, /select-device/)
   assert.equal(multi.hub.activeId, null)
   assert.equal(multi.adb.calls.length, 0)
 
@@ -737,8 +731,8 @@ await test('Android 命令失败映射：adb 非零 → COMMAND_FAILED（raw 截
   assert.ok(error.details.output.length <= 2000)
   assert.ok(error.details.stdout.length <= 2000)
   assert.match(error.message, /点击屏幕失败/)
-  const result = await failed.registry.call('easycast_tap', { x: 5, y: 6 })
-  assert.ok(JSON.stringify(result.structuredContent.error.details).length < 7000)
+  const result = await failed.registry.call('tap', { x: 5, y: 6 })
+  assert.ok(JSON.stringify(result.error.details).length < 7000)
   error = await expectErrorCode(failed.registry, 'long_press', { x: 7, y: 8 }, 'TIMEOUT')
   assert.equal(error.retryable, true)
   assert.equal(error.details.timeoutMs, 6800)
@@ -949,17 +943,13 @@ await test('Android unlock：无安全锁屏成功；安全锁屏仍锁返回 UN
   assert.ok(!commands.some((command) => command && command.startsWith('input text')), '不得输入任何 PIN/密码/凭据')
 })
 
-await test('Android screenshot：托管与显式路径、PNG IHDR、sha256、content[1] base64，structuredContent 不含 base64', async () => {
+await test('Android screenshot：托管与显式路径、PNG IHDR、sha256，结果不含 base64', async () => {
   const ctx = await setup({ entries: [androidEntry('A1')], activeId: 'android:A1' })
   ctx.adb.state.rotation = 90
   ctx.adb.state.wmSize = 'Physical size: 1080x2400\n'
   const { result, envelope } = await callTool(ctx.registry, 'screenshot', {})
-  assert.equal(result.content.length, 2)
-  assert.equal(result.content[1].type, 'image')
-  assert.equal(result.content[1].mimeType, 'image/png')
-  assert.equal(result.content[1].data, ctx.adb.png.toString('base64'))
-  assert.equal(result.structuredContent.data.base64, undefined)
-  assert.ok(!JSON.stringify(result.structuredContent).includes(ctx.adb.png.toString('base64')))
+  assert.equal(result.data.base64, undefined)
+  assert.ok(!JSON.stringify(result).includes(ctx.adb.png.toString('base64')))
   const data = envelope.data
   assert.equal(data.mimeType, 'image/png')
   assert.equal(data.width, 320)
@@ -989,7 +979,7 @@ await test('Android screenshot：托管与显式路径、PNG IHDR、sha256、con
   assert.match(error.details.stderr, /capture failed/)
 })
 
-await test('Android scrcpy 控制器：旧 text 保持 INJECT_TEXT；MCP forceClipboard 对 ASCII 也发 SET_CLIPBOARD', async () => {
+await test('Android scrcpy 控制器：旧 text 保持 INJECT_TEXT；forceClipboard 对 ASCII 也发 SET_CLIPBOARD', async () => {
   const dispatch = createScrcpyController()
   const sent = []
   const target = { screen: { width: 1080, height: 2400 }, send(buffer) { sent.push(buffer); return true } }
@@ -998,7 +988,7 @@ await test('Android scrcpy 控制器：旧 text 保持 INJECT_TEXT；MCP forceCl
   sent.length = 0
   assert.equal(dispatch(target, { kind: 'text', text: 'Hello world! 123', forceClipboard: true }), true)
   assert.equal(sent.length, 1)
-  assert.equal(sent[0][0], 9, 'MCP 强制剪贴板：SET_CLIPBOARD(9) 而非 INJECT_TEXT')
+  assert.equal(sent[0][0], 9, '强制剪贴板：SET_CLIPBOARD(9) 而非 INJECT_TEXT')
   const payloadLength = sent[0].readUInt32BE(10)
   assert.equal(sent[0].subarray(14, 14 + payloadLength).toString('utf8'), 'Hello world! 123')
   sent.length = 0
@@ -1127,7 +1117,7 @@ await test('Android install/uninstall：Success 判定，exit 0 + Failure 仍失
   await mkdir(apkDir, { recursive: true })
   const apk = join(apkDir, 'demo.apk')
   await writeFile(apk, 'PK fake apk')
-  ctx.settings.mcpAllowedPaths = [apkDir]
+  ctx.settings.allowedPaths = [apkDir]
   let res = await callTool(ctx.registry, 'install_app', { apkPath: apk })
   assert.equal(res.envelope.data.installed, true)
   assert.equal(res.envelope.data.apkPath, await realpath(apk))
@@ -1136,12 +1126,12 @@ await test('Android install/uninstall：Success 判定，exit 0 + Failure 仍失
   assert.ok(ctx.adb.calls.find((call) => call.args[2] === 'install').opts.timeout >= 180000)
 
   const failZero = await setup({ entries: [androidEntry('A1')], activeId: 'android:A1', onRun: (args) => args[2] === 'install' ? okResult('Performing Streamed Install\nFailure [INSTALL_FAILED_OLDER_SDK]\n') : undefined })
-  failZero.settings.mcpAllowedPaths = [apkDir]
+  failZero.settings.allowedPaths = [apkDir]
   let error = await expectErrorCode(failZero.registry, 'install_app', { apkPath: apk }, 'COMMAND_FAILED')
   assert.match(error.details.output, /Failure \[INSTALL_FAILED_OLDER_SDK\]/)
   assert.match(error.message, /安装应用失败/)
   const failNonZero = await setup({ entries: [androidEntry('A1')], activeId: 'android:A1', onRun: (args) => args[2] === 'install' ? failResult(1, 'adb: failed to install') : undefined })
-  failNonZero.settings.mcpAllowedPaths = [apkDir]
+  failNonZero.settings.allowedPaths = [apkDir]
   error = await expectErrorCode(failNonZero.registry, 'install_app', { apkPath: apk }, 'COMMAND_FAILED')
   assert.equal(error.details.exitCode, 1)
 
@@ -1257,8 +1247,8 @@ function isAdbSafeAsciiForTest(text) {
   return /^[\x20-\x7e]+$/.test(text) && !text.includes('%')
 }
 
-await test('路径白名单：托管目录、mcpAllowedPaths 存在目录、环境变量根；相对/越界/.. 逃逸/悬空/不存在/非法扩展名', async () => {
-  const temp = await mkdtemp(join(tmpdir(), 'easycast-mcp-paths-'))
+await test('路径白名单：托管目录、allowedPaths 存在目录、环境变量根；相对/越界/.. 逃逸/悬空/不存在/非法扩展名', async () => {
+  const temp = await mkdtemp(join(tmpdir(), 'easycast-phone-paths-'))
   temps.push(temp)
   const allowed = join(temp, 'allowed')
   const outside = join(temp, 'outside')
@@ -1270,10 +1260,10 @@ await test('路径白名单：托管目录、mcpAllowedPaths 存在目录、环�
     temp,
     entries: [androidEntry('A1')],
     activeId: 'android:A1',
-    settings: { mcpOutputDir: '', mcpAllowedPaths: [allowed, missing] },
-    env: { EASYCAST_MCP_OUTPUT_DIR: envOut, EASYCAST_MCP_ALLOWED_PATHS: envAllowed }
+    settings: { outputDir: '', allowedPaths: [allowed, missing] },
+    env: { EASYCAST_OUTPUT_DIR: envOut, EASYCAST_ALLOWED_PATHS: envAllowed }
   })
-  assert.equal(ctx.settings.mcpOutputDir, '')
+  assert.equal(ctx.settings.outputDir, '')
   // 托管目录来自 env；默认截图写入 env outputDir/screenshots。
   let res = await callTool(ctx.registry, 'screenshot', {})
   assert.ok(res.envelope.data.outputPath.startsWith(join(await realpath(envOut), 'screenshots')))
@@ -1339,7 +1329,7 @@ await test('push_file/pull_file：adb 参数数组、sha256/bytes、remotePath �
   const ctx = await setup({ entries: [androidEntry('A1')], activeId: 'android:A1' })
   const inbox = join(ctx.temp, 'inbox')
   await mkdir(inbox, { recursive: true })
-  ctx.settings.mcpAllowedPaths = [inbox]
+  ctx.settings.allowedPaths = [inbox]
   const local = join(inbox, 'upload.bin')
   const content = Buffer.from([0, 1, 2, 3, 255, 10, 13, 77, 88])
   await writeFile(local, content)
@@ -1799,7 +1789,7 @@ await test('与真实 SessionHub 兼容：activate:false 不写 activeId，普�
   const adb = makeFakeAdb()
   const androidProvider = { status: async () => ({ ok: true, error: '', preparing: false, devices: [{ serial: 'A1', state: 'device', model: 'P', platform: 'android', connection: 'usb' }] }), deviceTools: createAndroidDeviceTools({ getAdb: () => adb }) }
   const iosProvider = { status: async () => ({ ok: true, error: '', preparing: false, devices: [] }) }
-  const registry = createToolRegistry({ hub, android: androidProvider, ios: iosProvider, getSettings: () => ({ mode: 'auto', mcpOutputDir: join(temps[0], 'realhub') }), env: {} })
+  const registry = createPhoneActions({ hub, android: androidProvider, ios: iosProvider, getSettings: () => ({ mode: 'auto', outputDir: join(temps[0], 'realhub') }), env: {} })
   // 通过真实 hub 自动确保会话：activeId 保持 null。
   const entry = androidEntry('OTHER_SHOULD_NOT_BE_USED')
   // android 输入中文需要 scrcpy；真实 provider 返回 scrcpy target（不启动 worker）。
@@ -1832,6 +1822,37 @@ await test('与真实 SessionHub 兼容：activate:false 不写 activeId，普�
 // ---------------------------------------------------------------------------
 // 收尾
 // ---------------------------------------------------------------------------
+
+// 自动打开投屏事件：主动操作在开始前广播 operation-start（目标设备），只读动作与失败不广播 start；完成成功后广播 operation 并写入历史。
+await test('自动打开事件：tap 在操作前广播 operation-start 与目标设备，完成后广播 operation；list-devices 不广播', async () => {
+  const events = []
+  const { registry } = await setup({ entries: [androidEntry('A1')], activeId: 'android:A1', onEvent: (event) => events.push(event) })
+  const listed = await registry.call('list-devices', {})
+  assert.equal(listed.ok, true)
+  assert.equal(events.length, 0, '只读动作不触发自动打开')
+  const tapped = await registry.call('tap', { x: 10, y: 20 })
+  assert.equal(tapped.ok, true)
+  assert.equal(events.length, 2)
+  assert.equal(events[0].type, 'operation-start')
+  assert.equal(events[0].action, 'tap')
+  assert.equal(events[0].device.deviceId, 'android:A1')
+  assert.equal(events[1].type, 'operation')
+  assert.equal(events[1].record.ok, true)
+  assert.equal(events[1].record.action, 'tap')
+  assert.equal(events[1].record.device.deviceId, 'android:A1')
+})
+
+await test('自动打开事件：失败操作不广播 operation-start，不把失败当作主动操作事件', async () => {
+  const events = []
+  const { registry } = await setup({ entries: [androidEntry('A1')], activeId: 'android:A1', onEvent: (event) => events.push(event) })
+  const failed = await registry.call('tap', { x: 99999, y: 20 })
+  assert.equal(failed.ok, false)
+  assert.equal(events.length, 0, '参数校验失败/未解析到目标时不广播自动打开事件')
+  // 历史仍记录失败（动作/错误码/无设备）。
+  const history = registry.history.list()
+  assert.equal(history.total, 1)
+  assert.equal(history.records[0].ok, false)
+})
 
 for (const temp of temps) {
   try { await rm(temp, { recursive: true, force: true }) } catch {}
